@@ -1,3 +1,4 @@
+
 <?php
 require_once __DIR__ . '/../../../Controllers/SignalementFrontController.php';
 
@@ -14,7 +15,6 @@ function se($value)
 }
 
 // La logique (SQL, validation, formulaires) est dans le contrôleur et le modèle.
-// Variables disponibles pour la vue : $uid, $categories, $reports, $edit, $error, $ready
 extract((new SignalementFrontController())->handle());
 ?>
 
@@ -91,7 +91,6 @@ extract((new SignalementFrontController())->handle());
 
     </section>
 
-
     <div class="container-xl sig-content">
 
         <?php if ($error): ?>
@@ -164,6 +163,7 @@ extract((new SignalementFrontController())->handle());
             <?php elseif ($ready): ?>
 
                 <form
+                    id="sigForm"
                     method="post"
                     enctype="multipart/form-data"
                     class="sig-form"
@@ -195,6 +195,7 @@ extract((new SignalementFrontController())->handle());
                             <input
                                 name="titre"
                                 required
+                                minlength="5"
                                 maxlength="120"
                                 placeholder="Ex. : Lampadaire en panne"
                                 value="<?= se($edit['titre'] ?? '') ?>"
@@ -287,7 +288,6 @@ extract((new SignalementFrontController())->handle());
 
                     <div id="sigMap"></div>
 
-
                     <label class="sig-upload">
 
                         <i class="fas fa-camera"></i>
@@ -342,8 +342,6 @@ extract((new SignalementFrontController())->handle());
 
             <h2>Mes signalements</h2>
 
-            <!-- Filtres -->
-
             <div class="sig-fields">
 
                 <label>
@@ -390,9 +388,6 @@ extract((new SignalementFrontController())->handle());
 
             <?php endif; ?>
 
-
-            <!-- Liste des signalements -->
-
             <?php foreach ($reports as $report): ?>
 
                 <article
@@ -406,19 +401,13 @@ extract((new SignalementFrontController())->handle());
 
                     <div class="sig-report-body">
 
-                        <!-- Statut -->
-
                         <span class="sig-badge">
                             <?= se($report['statut']) ?>
                         </span>
 
-                        <!-- Titre -->
-
                         <h3>
                             <?= se($report['titre']) ?>
                         </h3>
-
-                        <!-- Informations -->
 
                         <small>
                             #<?= (int)$report['idSignalement'] ?>
@@ -426,21 +415,14 @@ extract((new SignalementFrontController())->handle());
                             · <?= se($report['dateSignalement']) ?>
                         </small>
 
-                        <!-- Description -->
-
                         <p>
                             <?= nl2br(se($report['description'])) ?>
                         </p>
-
-                        <!-- Adresse -->
 
                         <p>
                             <i class="fas fa-map-marker-alt"></i>
                             <?= se($report['adresse']) ?>
                         </p>
-
-
-                        <!-- Photo -->
 
                         <?php if ($report['hasPhoto']): ?>
 
@@ -459,9 +441,6 @@ extract((new SignalementFrontController())->handle());
                             </a>
 
                         <?php endif; ?>
-
-
-                        <!-- Actions -->
 
                         <?php if ($report['statut'] === 'En attente'): ?>
 
@@ -515,7 +494,6 @@ extract((new SignalementFrontController())->handle());
                 </article>
 
             <?php endforeach; ?>
-
 
             <p
                 class="sig-empty"
