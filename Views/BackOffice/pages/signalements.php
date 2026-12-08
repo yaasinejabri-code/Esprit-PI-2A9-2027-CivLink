@@ -35,3 +35,47 @@
 <script>
 (function(){const status=document.getElementById('sigAdminStatus'),search=document.getElementById('sigAdminSearch'),rows=[...document.querySelectorAll('.sig-admin-row')],none=document.getElementById('sigAdminNone');if(!status||!search)return;function filter(){const query=search.value.toLocaleLowerCase('fr').trim();let count=0;rows.forEach(row=>{const visible=(!status.value||row.dataset.status===status.value)&&(!query||row.textContent.toLocaleLowerCase('fr').includes(query));row.hidden=!visible;if(visible)count++;});none.hidden=count>0;}status.addEventListener('change',filter);search.addEventListener('input',filter);})();
 </script>
+
+<script>
+(function () {
+    'use strict';
+    const nom = document.querySelector('input[name="nom"]');
+    if (!nom) return;
+    const form = nom.form;
+    form.noValidate = true;
+
+    function validate() {
+        const v = nom.value.trim();
+        let message = '';
+        if (v === '') message = 'Le nom de la catégorie est obligatoire.';
+        else if (v.length > 100) message = 'Le nom ne doit pas dépasser 100 caractères.';
+
+        let box = nom.parentNode.querySelector('.cat-js-error');
+        if (!message) {
+            if (box) box.remove();
+            nom.removeAttribute('aria-invalid');
+            nom.style.borderColor = '';
+            return true;
+        }
+        if (!box) {
+            box = document.createElement('small');
+            box.className = 'cat-js-error';
+            box.setAttribute('role', 'alert');
+            box.style.cssText = 'display:block;margin-top:6px;color:#f87171;font-weight:600;';
+            nom.insertAdjacentElement('afterend', box);
+        }
+        box.textContent = message;
+        nom.setAttribute('aria-invalid', 'true');
+        nom.style.borderColor = '#f87171';
+        return false;
+    }
+
+    nom.addEventListener('blur', validate);
+    nom.addEventListener('input', function () {
+        if (nom.getAttribute('aria-invalid') === 'true') validate();
+    });
+    form.addEventListener('submit', function (event) {
+        if (!validate()) { event.preventDefault(); nom.focus(); }
+    });
+})();
+</script>
