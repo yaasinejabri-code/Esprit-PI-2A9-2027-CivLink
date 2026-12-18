@@ -428,6 +428,13 @@ if (!function_exists('sigAdminE')) {
             Signalements (<?= count($reports) ?>)
         </h2>
 
+        <?php $enAttente = count(array_filter($reports, fn($r) => ($r['statut'] ?? '') === 'En attente')); ?>
+        <?php if ($enAttente > 0): ?>
+            <div role="status" style="margin-bottom:1rem;padding:.75rem 1rem;border-radius:8px;border:1px solid #F07832;background:rgba(240,120,50,.12)">
+                Notification : <strong><?= (int) $enAttente ?></strong> signalement(s) en attente de traitement.
+            </div>
+        <?php endif; ?>
+
         <!-- FILTRES -->
 
         <div class="filters">
@@ -460,6 +467,11 @@ if (!function_exists('sigAdminE')) {
                     placeholder="Titre, citoyen, adresse…"
                 >
             </label>
+
+            <a href="index.php?page=signalements&amp;export=csv"
+               style="display:inline-block;align-self:flex-end;padding:.6rem 1rem;border-radius:8px;background:#F07832;color:#fff;font-weight:600;text-decoration:none">
+                Exporter CSV
+            </a>
 
         </div>
 
