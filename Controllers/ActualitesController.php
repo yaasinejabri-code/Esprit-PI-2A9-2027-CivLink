@@ -44,7 +44,7 @@ class ActualitesController extends Controller
         $this->requireAdmin();
 
         $authorized = true;
-        $base = '/CivLink/Views/FrontOffice';
+        $base = '/CivLink3/Views/FrontOffice';
         $user = $_SESSION['user'] ?? [];
 
         $editCategory = null;
@@ -55,6 +55,14 @@ class ActualitesController extends Controller
 
         $categories = [];
         $articles = [];
+        $filters = [
+            'q' => trim((string)($_GET['q'] ?? '')),
+            'categorie' => (string)($_GET['categorie'] ?? ''),
+            'statut' => (string)($_GET['statut'] ?? ''),
+            'debut' => (string)($_GET['debut'] ?? ''),
+            'fin' => (string)($_GET['fin'] ?? '')
+        ];
+        $filterError = '';
 
         if (true) {
 
@@ -359,15 +367,69 @@ class ActualitesController extends Controller
                 )->fetchAll(PDO::FETCH_ASSOC);
 
 
-                $articles = $db->query(
-                    'SELECT
-                        a.*,
-                        c.nom AS categorie
-                     FROM actualite a
-                     JOIN categorie_actualite c
-                         ON c.idCategorie = a.idCategorie
-                     ORDER BY a.idActualite DESC'
-                )->fetchAll(PDO::FETCH_ASSOC);
+                // Recherche avancée : critères combinables et validés côté PHP.
+                if (mb_strlen($filters['q'], 'UTF-8') > 120) {
+                    $filterError = 'Le mot-clé ne doit pas dépasser 120 caractères.';
+                }
+                if ($filters['categorie'] !== '' &&
+                    (!ctype_digit($filters['categorie']) || (int)$filters['categorie'] < 1)) {
+                    $filterError = 'Catégorie de recherche invalide.';
+                }
+                if ($filters['statut'] !== '' &&
+                    !in_array($filters['statut'], ['brouillon', 'publie'], true)) {
+                    $filterError = 'Statut de recherche invalide.';
+                }
+                foreach (['debut', 'fin'] as $dateKey) {
+                    if ($filters[$dateKey] !== '') {
+                        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $filters[$dateKey]);
+                        if (!$date || $date->format('Y-m-d') !== $filters[$dateKey]) {
+                            $filterError = 'Dates de recherche invalides.';
+                        }
+                    }
+                }
+                if ($filters['debut'] !== '' && $filters['fin'] !== '' &&
+                    $filters['debut'] > $filters['fin']) {
+                    $filterError = 'La date de début doit précéder la date de fin.';
+                }
+                if ($filterError !== '') {
+                    throw new RuntimeException($filterError);
+                }
+
+                $where = [];
+                $parameters = [];
+                if ($filters['q'] !== '') {
+                    $where[] = '(a.titre LIKE :motTitre OR a.resume LIKE :motResume OR a.contenu LIKE :motContenu)';
+                    $like = '%' . $filters['q'] . '%';
+                    $parameters[':motTitre'] = $like;
+                    $parameters[':motResume'] = $like;
+                    $parameters[':motContenu'] = $like;
+                }
+                if ($filters['categorie'] !== '') {
+                    $where[] = 'a.idCategorie = :categorie';
+                    $parameters[':categorie'] = (int)$filters['categorie'];
+                }
+                if ($filters['statut'] !== '') {
+                    $where[] = 'a.statut = :statut';
+                    $parameters[':statut'] = $filters['statut'];
+                }
+                if ($filters['debut'] !== '') {
+                    $where[] = 'a.datePublication >= :debut';
+                    $parameters[':debut'] = $filters['debut'] . ' 00:00:00';
+                }
+                if ($filters['fin'] !== '') {
+                    $where[] = 'a.datePublication < :fin';
+                    $parameters[':fin'] = (new DateTimeImmutable($filters['fin']))
+                        ->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+                }
+
+                $sql = 'SELECT a.*, c.nom AS categorie
+                        FROM actualite a
+                        JOIN categorie_actualite c ON c.idCategorie = a.idCategorie'
+                     . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
+                     . ' ORDER BY a.idActualite DESC';
+                $query = $db->prepare($sql);
+                $query->execute($parameters);
+                $articles = $query->fetchAll(PDO::FETCH_ASSOC);
 
 
                 // ----------------------------------------
@@ -450,7 +512,8 @@ class ActualitesController extends Controller
                 'edit',
                 'editCategory',
                 'authorized',
-                'base'
+                'base',
+                'filters'
             ),
             'Gestion des actualités',
             'actualites'
