@@ -254,7 +254,7 @@ if (!function_exists('sigAdminE')) {
                 : 'Ajouter une catégorie de signalement' ?>
         </h2>
 
-        <form method="post">
+        <form novalidate method="post">
 
             <input
                 type="hidden"
@@ -283,8 +283,6 @@ if (!function_exists('sigAdminE')) {
 
                     <input
                         name="nom"
-                        required
-                        maxlength="100"
                         value="<?= sigAdminE($editCategory['nom'] ?? '') ?>"
                         placeholder="Ex. : Éclairage public"
                     >
@@ -363,7 +361,7 @@ if (!function_exists('sigAdminE')) {
 
                                 <?php if ((int)$c['total'] === 0): ?>
 
-                                    <form
+                                    <form novalidate
                                         method="post"
                                         class="inline"
                                         onsubmit="return confirm('Supprimer cette catégorie ?')"
@@ -435,6 +433,29 @@ if (!function_exists('sigAdminE')) {
             </div>
         <?php endif; ?>
 
+        <?php
+        $total = count($reports);
+        $stats = [
+            'Par statut'    => array_count_values(array_column($reports, 'statut')),
+            'Par catégorie' => array_count_values(array_column($reports, 'categorie')),
+        ];
+        ?>
+        <div style="display:flex;flex-wrap:wrap;gap:32px;margin-bottom:24px">
+            <?php foreach ($stats as $titreStat => $valeurs): ?>
+                <div style="flex:1;min-width:260px">
+                    <h3><?= sigAdminE($titreStat) ?></h3>
+                    <?php arsort($valeurs); ?>
+                    <?php foreach ($valeurs as $nom => $nb): ?>
+                        <?php $pct = $total ? round($nb * 100 / $total) : 0; ?>
+                        <div><?= sigAdminE($nom) ?> : <?= (int)$nb ?> (<?= $pct ?>%)</div>
+                        <div style="background:#e5e7eb;border-radius:6px;margin:4px 0 10px">
+                            <div style="width:<?= $pct ?>%;height:10px;background:#f28c28;border-radius:6px"></div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
         <!-- FILTRES -->
 
         <div class="filters">
@@ -472,6 +493,7 @@ if (!function_exists('sigAdminE')) {
                style="display:inline-block;align-self:flex-end;padding:.6rem 1rem;border-radius:8px;background:#F07832;color:#fff;font-weight:600;text-decoration:none">
                 Exporter CSV
             </a>
+            <button type="button" id="sigPdf" style="align-self:flex-end;padding:.6rem 1rem;border-radius:8px;background:#F07832;color:#fff;font-weight:600;border:0;cursor:pointer">Exporter PDF</button>
 
         </div>
 
@@ -599,7 +621,7 @@ if (!function_exists('sigAdminE')) {
 
                                 <?php if ($r['statut'] !== 'Annulé'): ?>
 
-                                    <form method="post">
+                                    <form novalidate method="post">
 
                                         <input
                                             type="hidden"
@@ -662,7 +684,7 @@ if (!function_exists('sigAdminE')) {
 
                                 <!-- SUPPRESSION -->
 
-                                <form
+                                <form novalidate
                                     method="post"
                                     onsubmit="return confirm('Supprimer définitivement ce signalement et sa photo ?')"
                                 >
@@ -820,4 +842,20 @@ if (!function_exists('sigAdminE')) {
         }
     });
 })();
+</script>
+
+<!-- EXPORT PDF -->
+<script>
+document.getElementById('sigPdf').addEventListener('click', function () {
+    const table = document.querySelector('#rapports table').cloneNode(true);
+    table.querySelectorAll('form, img, tr[hidden]').forEach(el => el.remove());
+    const w = window.open('', '_blank');
+    w.document.write('<meta charset="utf-8"><title>Signalements CivLink</title>'
+        + '<style>body{font-family:Arial;font-size:12px}table{width:100%;border-collapse:collapse}'
+        + 'th,td{border:1px solid #999;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}</style>'
+        + '<h2>CivLink : liste des signalements</h2>' + table.outerHTML);
+    w.document.close();
+    w.focus();
+    w.print();
+});
 </script>
