@@ -15,15 +15,27 @@ $types      = CivData::types();
 try {
     require_once __DIR__ . '/../../../Models/Auth.php';
     $db = authDb();
-    $q = $db->query("SELECT d.idDemarche,d.titre,d.description,d.categorie,d.delai,d.etapes,
-                           a.idAdministration,a.typeAdministration,a.nom AS administrationNom
-                    FROM demarche d
-                    JOIN administration a ON a.idAdministration=d.idAdministration
-                    WHERE d.actif=1 AND a.actif=1
-                    ORDER BY d.idDemarche");
-    $newDems = $q->fetchAll(PDO::FETCH_ASSOC);
-    $piecesStmt = $db->prepare("SELECT nom FROM document_requis
-        WHERE idDemarche=? AND actif=1 ORDER BY nom");
+    $sqlDems = "SELECT d.idDemarche,d.titre,d.description,d.categorie,d.delai,d.cout,d.etapes,
+                       a.idAdministration,a.typeAdministration,a.nom AS administrationNom
+                FROM demarche d
+                JOIN administration a ON a.idAdministration=d.idAdministration
+                WHERE d.actif=1 AND a.actif=1
+                ORDER BY d.idDemarche";
+    try {
+        $newDems = $db->query($sqlDems)->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $costColumnMissing) {
+        // Compatibilité avec une base antérieure à migration_cout_demarche.sql.
+        $sqlWithoutCost = str_replace('d.cout,', '', $sqlDems);
+        $newDems = $db->query($sqlWithoutCost)->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($newDems as &$oldRow) $oldRow['cout'] = 'À vérifier';
+        unset($oldRow);
+    }
+    $piecesStmt = $db->prepare("
+    SELECT nom, description, fichier
+    FROM document_requis
+    WHERE idDemarche = ? AND actif = 1
+    ORDER BY nom
+    ");
     foreach ($newDems as $row) {
         $typeKey = (string)$row['typeAdministration'];
         if (!isset($types[$typeKey])) continue;
@@ -35,19 +47,26 @@ try {
             $types[$key] = $types[$typeKey];
             $types[$key]['cat'] = $categoryKey;
             $types[$key]['nom'] = $row['administrationNom'];
+            $types[$key]['logoType'] = $typeKey;
             $types[$key]['docs'] = [];
         }
         $piecesStmt->execute([(int)$row['idDemarche']]);
-        $pieces = $piecesStmt->fetchAll(PDO::FETCH_COLUMN);
+        $pieces = $piecesStmt->fetchAll(PDO::FETCH_ASSOC);
         $etapes = [];
         foreach (preg_split('/\r\n|\r|\n/', (string)$row['etapes']) as $line) {
             if (trim($line)==='') continue;
-            $parts=explode('|',$line,2);
-            $etapes[]=[trim($parts[0]),trim($parts[1]??'')];
+            $parts = explode('|', $line, 2);
+            $titreEtape = trim($parts[0]);
+            $descriptionEtape = trim($parts[1] ?? '');
+            // Ignore les valeurs de test manifestes enregistrées dans la base.
+            if ($titreEtape === '' || preg_match('/^(INFO|TEST\d*|JKJK|TBD|N\\/A|NULL|XXX)$/i', $titreEtape)) continue;
+            if (!$descriptionEtape && preg_match('/^[A-Z0-9_-]{2,5}$/', $titreEtape)) continue;
+            $etapes[] = [$titreEtape, $descriptionEtape];
         }
         $types[$key]['docs']['dem-' . (int)$row['idDemarche']] = [
             'titre' => $row['titre'], 'icone' => 'fa-file-alt',
             'desc' => $row['description'], 'delai' => $row['delai'],
+            'cout' => $row['cout'] ?? 'À vérifier',
             'pieces' => $pieces,
             'etapes' => $etapes
         ];
@@ -55,8 +74,48 @@ try {
 } catch (PDOException $e) {
     // Les exemples statiques restent accessibles avant importation du SQL.
 }
+// ===== LOGOS DES ADMINISTRATIONS =====
+
+$logoDir = __DIR__ . '/../assets/img/administrations';
+$logoUrl = $assets . '/img/administrations';
 
 
+$logoByType = [
+    'commune'    => 'municipalite.png',
+    'etat-civil' => 'etat-civil.png',
+    'securite'   => 'police.png',
+    'steg'       => 'steg.png',
+    'sonede'     => 'sonede.png',
+    'cnam'       => 'cnam.png',
+    'cnss'       => 'cnss.png',
+    'poste'      => 'poste-tunisienne.png',
+    'recette'    => 'recette-finances.png',
+];
+
+$logoDir = $assets . '/img/administrations';
+
+foreach ($types as $typeKey => &$typeData) {
+
+    $logoType = $typeData['logoType'] ?? $typeKey;
+
+    $logoFile = $logoByType[$logoType] ?? null;
+
+    $logoPath = $logoFile
+        ? __DIR__ . '/../assets/img/administrations/' . $logoFile
+        : null;
+
+    $typeData['logo'] = (
+        $logoPath && is_file($logoPath)
+    ) ? $logoDir . '/' . $logoFile : '';
+
+    $typeData['nbDemarches'] = count($typeData['docs']);
+    $typeData['nbDocuments'] = 0;
+
+    foreach ($typeData['docs'] as $procedure) {
+        $typeData['nbDocuments'] += count($procedure['pieces'] ?? []);
+    }
+}
+unset($typeData);
 // ----- Sélection depuis l'URL : ?admin=steg&site=s11&doc=abonnement-elec -----
 $adminKey = $_GET['admin'] ?? '';
 $admin    = isset($types[$adminKey]) ? $types[$adminKey] : null;
@@ -138,11 +197,18 @@ foreach ($types as $tk => $t) {
                         <a class="dem-admin<?= $tk === $adminKey ? ' is-active' : '' ?>"
                            href="<?= h(CivData::demarchesUrl($base, $tk)) ?>#documents"
                            <?= $tk === $adminKey ? 'aria-current="true"' : '' ?>>
-                            <span class="adm-icon"><i class="fas <?= h($t['icone']) ?>"></i></span>
+                            <span class="dem-admin-logo">
+                                <?php if (!empty($t['logo'])): ?>
+                                    <img src="<?= h($t['logo']) ?>" alt="Logo officiel de <?= h($t['nom']) ?>" loading="lazy">
+                                <?php else: ?>
+                                    <span class="dem-logo-placeholder" aria-label="Logo officiel non disponible"><i class="fas fa-landmark"></i></span>
+                                <?php endif; ?>
+                            </span>
                             <span class="dem-admin-txt">
                                 <strong><?= h($t['nom']) ?></strong>
-                                <small><?= count($t['docs']) ?> document<?= count($t['docs']) > 1 ? 's' : '' ?></small>
+                                <small><?= (int)$t['nbDemarches'] ?> démarche<?= $t['nbDemarches'] > 1 ? 's' : '' ?> · <?= (int)$t['nbDocuments'] ?> document<?= $t['nbDocuments'] > 1 ? 's' : '' ?></small>
                             </span>
+                            <i class="fas fa-arrow-right dem-admin-arrow"></i>
                         </a>
                     </div>
                 <?php endforeach; ?>
@@ -175,22 +241,22 @@ foreach ($types as $tk => $t) {
 
                 <div class="dem-layout">
                     <div>
-                        <h2 class="dem-step-title"><span class="dem-num">2</span>Choisissez un document</h2>
-                        <ul class="dem-docs" id="demDocs">
+                        <h2 class="dem-step-title"><span class="dem-num">2</span>Choisissez une démarche</h2>
+                        <div class="dem-docs" id="demDocs">
                             <?php foreach ($admin['docs'] as $dk => $d): ?>
-                                <li>
-                                    <a href="<?= h(CivData::demarchesUrl($base, $adminKey, $siteId, $dk)) ?>#etapes"
-                                       class="dem-doc<?= $dk === $docKey ? ' is-active' : '' ?>" data-doc="<?= h($dk) ?>">
-                                        <span class="adm-icon"><i class="fas <?= h($d['icone']) ?>"></i></span>
-                                        <span class="dem-doc-txt">
-                                            <strong><?= h($d['titre']) ?></strong>
-                                            <small><i class="far fa-clock"></i> <?= h($d['delai']) ?></small>
-                                        </span>
-                                        <i class="fas fa-chevron-right dem-doc-arrow"></i>
-                                    </a>
-                                </li>
+                                <a href="<?= h(CivData::demarchesUrl($base, $adminKey, $siteId, $dk)) ?>#etapes"
+                                   class="dem-doc<?= $dk === $docKey ? ' is-active' : '' ?>" data-doc="<?= h($dk) ?>">
+                                    <span class="dem-doc-top"><i class="fas <?= h($d['icone']) ?>"></i><span>PROCÉDURE ADMINISTRATIVE</span></span>
+                                    <strong class="dem-doc-title"><?= h($d['titre']) ?></strong>
+                                    <span class="dem-doc-description"><?= h($d['desc']) ?></span>
+                                    <span class="dem-doc-meta">
+                                        <span><i class="far fa-clock"></i><?= h($d['delai']) ?></span>
+                                        <span><i class="fas fa-coins"></i><?= h($d['cout'] ?? 'À vérifier') ?></span>
+                                    </span>
+                                    <span class="dem-doc-footer">Consulter la démarche <i class="fas fa-arrow-right"></i></span>
+                                </a>
                             <?php endforeach; ?>
-                        </ul>
+                        </div>
                     </div>
 
                     <div id="etapes">
@@ -198,39 +264,63 @@ foreach ($types as $tk => $t) {
 
                         <div class="dem-placeholder" id="demPlaceholder"<?= $docKey ? ' hidden' : '' ?>>
                             <i class="far fa-hand-point-left"></i>
-                            <p>Sélectionnez un document dans la liste pour voir les pièces à fournir et les étapes.</p>
+                            <p>Sélectionnez une démarche pour consulter les pièces à fournir, le délai, le coût et les étapes.</p>
                         </div>
 
                         <?php foreach ($admin['docs'] as $dk => $d): ?>
                             <article class="dem-panel" data-doc="<?= h($dk) ?>"<?= $dk === $docKey ? '' : ' hidden' ?>>
                                 <header class="dem-panel-head">
-                                    <span class="adm-icon"><i class="fas <?= h($d['icone']) ?>"></i></span>
-                                    <div>
-                                        <h3><?= h($d['titre']) ?></h3>
-                                        <p><?= h($d['desc']) ?></p>
-                                    </div>
+                                    <div class="dem-panel-kicker">DÉMARCHE ADMINISTRATIVE</div>
+                                    <h3><?= h($d['titre']) ?></h3>
+                                    <p><?= h($d['desc']) ?></p>
                                 </header>
 
                                 <div class="dem-facts">
                                     <div><i class="far fa-clock"></i><span>Délai</span><strong><?= h($d['delai']) ?></strong></div>
-                                    <div><i class="far fa-building"></i><span>Administration</span><strong><?= h($admin['nom']) ?></strong></div>
+                                    <div><i class="fas fa-coins"></i><span>Coût</span><strong><?= h($d['cout'] ?? 'À vérifier') ?></strong></div>
                                 </div>
 
                                 <h4 class="dem-sub">Pièces à fournir</h4>
                                 <ul class="dem-pieces">
                                     <?php foreach ($d['pieces'] as $p): ?>
-                                        <li><i class="fas fa-check-circle"></i><?= h($p) ?></li>
-                                    <?php endforeach; ?>
-                                </ul>
+                                    <li>
+                                     <span class="dem-piece-check">
+                                    <i class="fas fa-check"></i>
+                                     </span>
 
+                                     <span>
+                                        <strong>
+                                            <?= h(is_array($p) ? ($p['nom'] ?? '') : $p) ?>
+                                        </strong>
+
+                                <?php if (is_array($p) && !empty($p['description'])): ?>
+                                <small><?= h($p['description']) ?></small>
+                                 <?php endif; ?>
+                                </span>
+
+                                <?php if (is_array($p) && !empty($p['fichier'])): ?>
+                                        <a class="dem-piece-file"
+                                         href="<?= h('/CivLink/' . ltrim($p['fichier'], '/')) ?>"
+                                        target="_blank"
+                                        rel="noopener">
+                                        <i class="fas fa-file-pdf"></i> Voir le modèle PDF
+                                        </a>
+                                <?php endif; ?>
+                                </li>
+                                <?php endforeach; ?>
+                                </ul>
                                 <h4 class="dem-sub">Les étapes</h4>
                                 <ol class="dem-steps">
-                                    <?php foreach ($d['etapes'] as $e): ?>
-                                        <li>
-                                            <strong><?= h($e[0]) ?></strong>
-                                            <p><?= h($e[1]) ?></p>
+                                    <?php foreach ($d['etapes'] as $stepIndex => $e): ?>
+                                        <li class="dem-step-item">
+                                            <span class="dem-step-index"><?= ((int)$stepIndex + 1) ?></span>
+                                            <div><strong><?= h($e[0]) ?></strong>
+                                            <p><?= h($e[1] ?: 'Les informations détaillées de cette étape seront précisées par l’administration.') ?></p></div>
                                         </li>
                                     <?php endforeach; ?>
+                                    <?php if (empty($d['etapes'])): ?>
+                                        <li class="dem-no-steps">Les étapes détaillées ne sont pas encore renseignées pour cette démarche.</li>
+                                    <?php endif; ?>
                                 </ol>
 
                                 <div class="dem-actions">
