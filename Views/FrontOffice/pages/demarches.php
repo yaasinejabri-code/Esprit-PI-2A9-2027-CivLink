@@ -15,23 +15,25 @@ $types      = CivData::types();
 try {
     require_once __DIR__ . '/../../../Models/Auth.php';
     $db = authDb();
-    $q = $db->query("SELECT d.idDemarche,d.titre,d.description,d.delai,d.cout,d.etapes,
+    $q = $db->query("SELECT d.idDemarche,d.titre,d.description,d.categorie,d.delai,d.etapes,
                            a.idAdministration,a.typeAdministration,a.nom AS administrationNom
                     FROM demarche d
                     JOIN administration a ON a.idAdministration=d.idAdministration
                     WHERE d.actif=1 AND a.actif=1
                     ORDER BY d.idDemarche");
     $newDems = $q->fetchAll(PDO::FETCH_ASSOC);
-    $piecesStmt = $db->prepare("SELECT dr.nom FROM demarche_document dd
-        JOIN document_requis dr ON dr.idDocument=dd.idDocument
-        WHERE dd.idDemarche=? AND dr.actif=1 ORDER BY dr.nom");
+    $piecesStmt = $db->prepare("SELECT nom FROM document_requis
+        WHERE idDemarche=? AND actif=1 ORDER BY nom");
     foreach ($newDems as $row) {
-        $categoryKey = (string)$row['typeAdministration'];
-        if (!isset($types[$categoryKey])) continue;
+        $typeKey = (string)$row['typeAdministration'];
+        if (!isset($types[$typeKey])) continue;
+        $categoryKey = (string)$row['categorie'];
+        if (!isset($categories[$categoryKey]) || $categoryKey === 'all') $categoryKey = $types[$typeKey]['cat'];
         // Chaque administration possède sa propre fiche : pas de mélange entre agences.
         $key = 'adm-' . (int)$row['idAdministration'];
         if (!isset($types[$key])) {
-            $types[$key] = $types[$categoryKey];
+            $types[$key] = $types[$typeKey];
+            $types[$key]['cat'] = $categoryKey;
             $types[$key]['nom'] = $row['administrationNom'];
             $types[$key]['docs'] = [];
         }
@@ -46,7 +48,7 @@ try {
         $types[$key]['docs']['dem-' . (int)$row['idDemarche']] = [
             'titre' => $row['titre'], 'icone' => 'fa-file-alt',
             'desc' => $row['description'], 'delai' => $row['delai'],
-            'cout' => $row['cout'], 'pieces' => $pieces,
+            'pieces' => $pieces,
             'etapes' => $etapes
         ];
     }
@@ -211,7 +213,6 @@ foreach ($types as $tk => $t) {
 
                                 <div class="dem-facts">
                                     <div><i class="far fa-clock"></i><span>Délai</span><strong><?= h($d['delai']) ?></strong></div>
-                                    <div><i class="fas fa-coins"></i><span>Coût</span><strong><?= h($d['cout']) ?></strong></div>
                                     <div><i class="far fa-building"></i><span>Administration</span><strong><?= h($admin['nom']) ?></strong></div>
                                 </div>
 
