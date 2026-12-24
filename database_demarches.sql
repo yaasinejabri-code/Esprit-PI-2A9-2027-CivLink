@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS demarche (
   description TEXT NOT NULL,
   categorie VARCHAR(100) NOT NULL,
   delai VARCHAR(120) NOT NULL,
+  cout VARCHAR(160) NOT NULL DEFAULT 'À vérifier',
   etapes TEXT NOT NULL,
   actif TINYINT(1) NOT NULL DEFAULT 1,
   INDEX idx_demarche_admin (idAdministration),
