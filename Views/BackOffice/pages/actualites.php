@@ -25,7 +25,7 @@ if (!defined("CIVLINK_BACKOFFICE_RENDER")) {
 
             <a
                 class="aa-btn aa-muted"
-                href="/CivLink/Views/FrontOffice/pages/actualites.php"
+                href="/CivLink3/Views/FrontOffice/pages/actualites.php"
             >
                 <i class="fas fa-external-link-alt"></i>
                 Voir le Front Office
@@ -65,7 +65,7 @@ if (!defined("CIVLINK_BACKOFFICE_RENDER")) {
                             : 'Ajouter une actualité' ?>
                     </h2>
 
-                    <form method="post" class="aa-form">
+                    <form method="post" novalidate class="aa-form">
 
                         <input
                             type="hidden"
@@ -275,7 +275,7 @@ if (!defined("CIVLINK_BACKOFFICE_RENDER")) {
 
                     <h2>Gestion des catégories</h2>
 
-                    <form method="post" class="aa-form">
+                    <form method="post" novalidate class="aa-form">
 
                         <input
                             type="hidden"
@@ -369,7 +369,7 @@ if (!defined("CIVLINK_BACKOFFICE_RENDER")) {
                                     </a>
 
                                     <form
-                                        method="post"
+                                        method="post" novalidate
                                         onsubmit="return confirm('Supprimer cette catégorie ? Impossible si des articles y sont associés.')"
                                     >
 
@@ -422,6 +422,36 @@ if (!defined("CIVLINK_BACKOFFICE_RENDER")) {
 
                     <span>Brouillons et articles publiés</span>
                 </div>
+
+                <form method="get" class="aa-advanced-filter" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:18px 0 24px;">
+                    <input type="hidden" name="page" value="actualites">
+                    <label style="flex:2 1 180px;">Mot-clé
+                        <input type="search" name="q" maxlength="120" value="<?= eact($filters['q']) ?>" placeholder="Titre, résumé, contenu">
+                    </label>
+                    <label style="flex:1 1 150px;">Catégorie
+                        <select name="categorie">
+                            <option value="">Toutes</option>
+                            <?php foreach ($categories as $category): ?>
+                                <option value="<?= (int)$category['idCategorie'] ?>" <?= $filters['categorie'] === (string)$category['idCategorie'] ? 'selected' : '' ?>><?= eact($category['nom']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
+                    <label style="flex:1 1 130px;">Statut
+                        <select name="statut">
+                            <option value="">Tous</option>
+                            <option value="brouillon" <?= $filters['statut'] === 'brouillon' ? 'selected' : '' ?>>Brouillon</option>
+                            <option value="publie" <?= $filters['statut'] === 'publie' ? 'selected' : '' ?>>Publié</option>
+                        </select>
+                    </label>
+                    <label style="flex:1 1 140px;">Du
+                        <input type="date" name="debut" value="<?= eact($filters['debut']) ?>">
+                    </label>
+                    <label style="flex:1 1 140px;">Au
+                        <input type="date" name="fin" value="<?= eact($filters['fin']) ?>">
+                    </label>
+                    <button type="submit" class="aa-btn aa-primary">Rechercher</button>
+                    <a class="aa-btn aa-muted" href="index.php?page=actualites">Réinitialiser</a>
+                </form>
 
                 <div class="aa-scroll">
 
@@ -481,7 +511,7 @@ if (!defined("CIVLINK_BACKOFFICE_RENDER")) {
                                             </a>
 
                                             <form
-                                                method="post"
+                                                method="post" novalidate
                                                 onsubmit="return confirm('Supprimer définitivement cette actualité ?')"
                                             >
 

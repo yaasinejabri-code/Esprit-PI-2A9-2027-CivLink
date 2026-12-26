@@ -14,7 +14,7 @@
 $pageTitle = 'Actualités - CIVLINK';
 $currentPage = 'actualites';
 
-$base = '/CivLink/Views/FrontOffice';
+$base = '/CivLink3/Views/FrontOffice';
 $assets = $base . '/assets';
 
 $articles = [];
@@ -330,6 +330,7 @@ foreach ($articles as $a) {
 
                 <div class="act-detail-actions">
 
+                    <?php if (!empty($selected['lien'])): ?>
                     <a
                         class="act-button"
                         href="<?= actEsc($selected['lien']) ?>"
@@ -338,6 +339,19 @@ foreach ($articles as $a) {
 
                         <i class="fas fa-arrow-right"></i>
                     </a>
+                    <?php endif; ?>
+
+                    <details class="act-export-menu">
+                        <summary class="act-button act-export-button">
+                            <i class="fas fa-file-export"></i> Exporter
+                            <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                        </summary>
+                        <div class="act-export-options">
+                            <a href="actualites_export_pdf.php?id=<?= (int)$selected['id'] ?>&amp;format=pdf"><i class="far fa-file-pdf"></i> PDF</a>
+                            <a href="actualites_export_pdf.php?id=<?= (int)$selected['id'] ?>&amp;format=word"><i class="far fa-file-word"></i> Word</a>
+                            <a href="actualites_export_pdf.php?id=<?= (int)$selected['id'] ?>&amp;format=excel"><i class="far fa-file-excel"></i> Excel</a>
+                        </div>
+                    </details>
 
                     <a class="act-back" href="actualites.php">
 
@@ -509,7 +523,6 @@ foreach ($articles as $a) {
 
             </div>
 
-
             <!-- ======================================== -->
             <!-- 10. ARTICLES GRID                       -->
             <!-- ======================================== -->
@@ -521,10 +534,12 @@ foreach ($articles as $a) {
                     <article
                         class="act-card"
                         data-category="<?= actEsc($a['categorie']) ?>"
+                        data-date="<?= actEsc($a['date']) ?>"
                         data-search="<?= actEsc(
                             mb_strtolower(
                                 $a['titre'] . ' ' .
                                 $a['resume'] . ' ' .
+                                implode(' ', $a['contenu']) . ' ' .
                                 $a['categorie'],
                                 'UTF-8'
                             )
@@ -680,7 +695,6 @@ require __DIR__ . '/../includes/scripts.php';
         const q = normalize(input.value);
 
         const c = category.value;
-
         let count = 0;
 
         cards.forEach(card => {
