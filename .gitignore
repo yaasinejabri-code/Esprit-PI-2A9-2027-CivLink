@@ -11,3 +11,6 @@ Thumbs.db
 # Fichiers temporaires
 *.log
 *.tmp
+
+Controllers_backup/
+Views_backup/

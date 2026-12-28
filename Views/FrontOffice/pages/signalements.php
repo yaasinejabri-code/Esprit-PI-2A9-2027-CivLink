@@ -16,6 +16,9 @@ function se($value)
 
 // La logique (SQL, validation, formulaires) est dans le contrôleur et le modèle.
 extract((new SignalementFrontController())->handle());
+
+// Garder les valeurs saisies si la validation PHP échoue
+$old = ($error !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') ? $_POST : ($edit ?? []);
 ?>
 
 <!DOCTYPE html>
@@ -162,7 +165,7 @@ extract((new SignalementFrontController())->handle());
 
             <?php elseif ($ready): ?>
 
-                <form
+                <form novalidate
                     id="sigForm"
                     method="post"
                     enctype="multipart/form-data"
@@ -194,18 +197,15 @@ extract((new SignalementFrontController())->handle());
 
                             <input
                                 name="titre"
-                                required
-                                minlength="5"
-                                maxlength="120"
                                 placeholder="Ex. : Lampadaire en panne"
-                                value="<?= se($edit['titre'] ?? '') ?>"
+                                value="<?= se($old['titre'] ?? '') ?>"
                             >
                         </label>
 
                         <label>
                             Catégorie *
 
-                            <select name="categorie" required>
+                            <select name="categorie">
 
                                 <option value="">
                                     Choisir une catégorie
@@ -215,7 +215,7 @@ extract((new SignalementFrontController())->handle());
 
                                     <option
                                         value="<?= (int)$category['idCategorie'] ?>"
-                                        <?= ($edit['idCategorie'] ?? null) == $category['idCategorie']
+                                        <?= ($old['categorie'] ?? $old['idCategorie'] ?? null) == $category['idCategorie']
                                             ? 'selected'
                                             : '' ?>
                                     >
@@ -234,12 +234,9 @@ extract((new SignalementFrontController())->handle());
 
                         <textarea
                             name="description"
-                            required
-                            minlength="10"
-                            maxlength="3000"
                             rows="4"
                             placeholder="Décrivez le problème…"
-                        ><?= se($edit['description'] ?? '') ?></textarea>
+                        ><?= se($old['description'] ?? '') ?></textarea>
                     </label>
 
                     <label>
@@ -248,10 +245,8 @@ extract((new SignalementFrontController())->handle());
                         <input
                             id="sigAddress"
                             name="adresse"
-                            required
-                            maxlength="255"
                             placeholder="Ex. : Avenue Habib Bourguiba, Tunis"
-                            value="<?= se($edit['adresse'] ?? '') ?>"
+                            value="<?= se($old['adresse'] ?? '') ?>"
                         >
                     </label>
 
@@ -276,14 +271,14 @@ extract((new SignalementFrontController())->handle());
                         type="hidden"
                         name="latitude"
                         id="sigLat"
-                        value="<?= se($edit['latitude'] ?? '') ?>"
+                        value="<?= se($old['latitude'] ?? '') ?>"
                     >
 
                     <input
                         type="hidden"
                         name="longitude"
                         id="sigLng"
-                        value="<?= se($edit['longitude'] ?? '') ?>"
+                        value="<?= se($old['longitude'] ?? '') ?>"
                     >
 
                     <div id="sigMap"></div>
@@ -453,7 +448,7 @@ extract((new SignalementFrontController())->handle());
                                     Modifier
                                 </a>
 
-                                <form
+                                <form novalidate
                                     method="post"
                                     onsubmit="return confirm('Annuler ce signalement ?')"
                                 >

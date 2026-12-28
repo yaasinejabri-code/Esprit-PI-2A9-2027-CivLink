@@ -14,6 +14,9 @@ class SignalementsController extends Controller
         $error = '';
         $statuses = SignalementModel::STATUTS;
 
+        if (isset($_GET['export']) && $_GET['export'] === 'csv') {
+            $this->exportCsv($model);           // envoie le CSV puis exit
+        }
         if (isset($_GET['photo'])) {
             $this->servePhoto($model);          // envoie l'image puis exit
         }
@@ -54,6 +57,39 @@ class SignalementsController extends Controller
                       'Gestion des signalements', 'signalements');
     }
 
+    // ================= EXPORT CSV (Excel) =================
+
+    /** Export de la liste des signalements (admin uniquement : requireAdmin deja appele dans index). */
+    private function exportCsv(SignalementAdminModel $model): void
+    {
+        // Anti injection de formule Excel : une cellule qui commence par = + - @ est neutralisee
+        $nettoyer = static function (string $v): string {
+            return preg_match('/^[=+\-@]/', $v) ? "'" . $v : $v;
+        };
+
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="signalements_' . date('Y-m-d') . '.csv"');
+        header('Cache-Control: private, no-store');
+
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");   // BOM UTF-8 : Excel affiche correctement les accents
+        fputcsv($out, ['Reference', 'Titre', 'Description', 'Adresse', 'Categorie', 'Statut', 'Date', 'Citoyen', 'Email'], ';', '"', '');
+        foreach ($model->signalements() as $s) {
+            fputcsv($out, [
+                $s->getId(),
+                $nettoyer($s->getTitre()),
+                $nettoyer($s->getDescription()),
+                $nettoyer($s->getAdresse()),
+                $nettoyer($s->getCategorie()),
+                $s->getStatut(),
+                $s->getDateSignalement(),
+                $nettoyer($s->getPrenomCitoyen() . ' ' . $s->getNomCitoyen()),
+                $nettoyer($s->getEmail()),
+            ], ';', '"', '');
+        }
+        fclose($out);
+        exit;
+    }
     // ================= PHOTO PRIVÉE =================
 
     /** Jamais accessible sans être administrateur (requireAdmin déjà appelé). */
