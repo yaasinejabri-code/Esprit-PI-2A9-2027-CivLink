@@ -20,9 +20,27 @@ CREATE TABLE IF NOT EXISTS plan_paiement (
     INDEX idx_plan_user (idUtilisateur),
     CONSTRAINT fk_plan_facture FOREIGN KEY (idFacture) REFERENCES facture(idFacture) ON DELETE RESTRICT,
     CONSTRAINT fk_plan_user FOREIGN KEY (idUtilisateur) REFERENCES utilisateur(idUtilisateur),
-    CONSTRAINT chk_plan_nb CHECK (nbEcheances BETWEEN 2 AND 4),
+    CONSTRAINT chk_plan_nb CHECK (nbEcheances IN (2,3)),
     CONSTRAINT chk_plan_total CHECK (montantTotal > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Détail des intérêts. Les plans déjà présents sont conservés sans intérêts rétroactifs.
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='plan_paiement' AND COLUMN_NAME='montantBase');
+SET @s = IF(@c=0, 'ALTER TABLE plan_paiement ADD COLUMN montantBase DECIMAL(12,3) NOT NULL DEFAULT 0.000 AFTER montantTotal', 'DO 0');
+PREPARE st FROM @s;
+EXECUTE st;
+DEALLOCATE PREPARE st;
+UPDATE plan_paiement SET montantBase=montantTotal WHERE montantBase=0.000;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='plan_paiement' AND COLUMN_NAME='tauxInteret');
+SET @s = IF(@c=0, 'ALTER TABLE plan_paiement ADD COLUMN tauxInteret DECIMAL(5,2) NOT NULL DEFAULT 0.00 AFTER montantBase', 'DO 0');
+PREPARE st FROM @s;
+EXECUTE st;
+DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='plan_paiement' AND COLUMN_NAME='montantInterets');
+SET @s = IF(@c=0, 'ALTER TABLE plan_paiement ADD COLUMN montantInterets DECIMAL(12,3) NOT NULL DEFAULT 0.000 AFTER tauxInteret', 'DO 0');
+PREPARE st FROM @s;
+EXECUTE st;
+DEALLOCATE PREPARE st;
 
 CREATE TABLE IF NOT EXISTS echeance (
     idEcheance INT AUTO_INCREMENT PRIMARY KEY,
