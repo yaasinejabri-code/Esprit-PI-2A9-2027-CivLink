@@ -26,3 +26,26 @@ L'IA a servi à gagner du temps sur du code répétitif (CRUD, validation) et à
 |---|---|---|---|
 | 22/11/2026 | N. Nouri | Extraire la partie factures selon le diagramme et la grille de validation | Utilisé après tests et corrections ci-dessus | Parcours citoyen + admin, validations, accès refusés |
 |  |  | 
+## 5. Module « Gestion des signalements »
+
+### 5.1. Outil et périmètre
+Assistant utilisé : **ChatGPT (OpenAI)**.
+
+L’IA a été utilisée comme outil d’assistance durant le développement du module « Gestion des signalements ».
+
+### 5.2. Utilisation de l’IA
+
+| Tâche | Rôle de l’IA | Travail personnel |
+|---|---|---|
+| Architecture MVC | Assistance dans l'organisation des modèles, contrôleurs et vues | Adaptation à l'architecture du projet CivLink |
+| Gestion des signalements | Assistance pour le développement des opérations CRUD | Intégration et vérification des fonctionnalités |
+| Validation des données | Suggestions de validation JavaScript et PHP | Vérification des champs et des règles métier |
+| Gestion des statuts | Assistance pour organiser le workflow des signalements | Vérification des transitions autorisées |
+| Gestion des catégories | Assistance pour le CRUD des catégories | Vérification de la règle empêchant la suppression d'une catégorie utilisée |
+| Photos et localisation | Assistance pour l'upload des photos et l'intégration de la carte | Adaptation et tests dans le projet |
+
+### 5.3. Esprit critique
+Les propositions de l'IA ont été vérifiées et adaptées avant leur intégration. Le code a été confronté à l'architecture existante et les fonctionnalités ont été testées afin de corriger les erreurs et respecter les règles métier.
+
+### 5.4. Résultat
+Le module permet aux citoyens de créer, consulter, modifier et annuler leurs signalements selon leur statut. Les administrateurs peuvent gérer les signalements, les catégories et le workflow de traitement.

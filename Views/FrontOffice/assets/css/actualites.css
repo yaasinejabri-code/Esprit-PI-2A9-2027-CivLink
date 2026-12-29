@@ -18,3 +18,14 @@
 .act-suggestions button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--ac-border);background:var(--ac-surface);color:var(--ac-text);padding:12px 15px;cursor:pointer}
 .act-suggestions button:hover,.act-suggestions button.is-active,.act-suggestions button:focus-visible{background:#f58232;color:#fff;outline:none}
 .act-suggestions small{font-size:11px;opacity:.8;white-space:nowrap}
+
+
+/* Menu d'export des articles */
+.act-export-menu{position:relative;display:inline-block}
+.act-export-menu summary{display:inline-flex;align-items:center;gap:9px;cursor:pointer;list-style:none}
+.act-export-menu summary::-webkit-details-marker{display:none}
+.act-export-button{background:#af4235;border:0}
+.act-export-button:hover{background:#903128;color:white!important}
+.act-export-options{position:absolute;left:0;bottom:calc(100% + 8px);z-index:30;min-width:170px;background:var(--ac-surface);border:1px solid var(--ac-border);border-radius:11px;box-shadow:0 8px 22px #0003;padding:6px}
+.act-export-options a{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:7px;text-decoration:none;font-weight:800;color:var(--ac-text)}
+.act-export-options a:hover,.act-export-options a:focus-visible{background:var(--ac-hero);color:var(--ac-orange)}
